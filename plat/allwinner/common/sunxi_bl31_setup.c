@@ -81,8 +81,13 @@ void bl31_early_platform_setup2(u_register_t arg0, u_register_t arg1,
 				u_register_t arg2, u_register_t arg3)
 {
 	/* Initialize the debug console as soon as possible */
-	console_16550_register(SUNXI_UART0_BASE, SUNXI_UART0_CLK_IN_HZ,
-			       SUNXI_UART0_BAUDRATE, &console);
+	console_16550_register(SUNXI_CONSOLE_BASE, SUNXI_CONSOLE_CLK_IN_HZ,
+			       SUNXI_CONSOLE_BAUDRATE, &console);
+
+#if defined(PLAT_t113) && !defined(__aarch64__)
+	write_scr(0);
+	write_nsacr(0x0c00);
+#endif
 
 #ifdef BL32_BASE
 	/* Populate entry point information for BL32 */
@@ -98,8 +103,13 @@ void bl31_early_platform_setup2(u_register_t arg0, u_register_t arg1,
 	 * is located and the entry state information
 	 */
 	bl33_image_ep_info.pc = PRELOADED_BL33_BASE;
+#if defined(__aarch64__)
 	bl33_image_ep_info.spsr = SPSR_64(MODE_EL2, MODE_SP_ELX,
 					  DISABLE_ALL_EXCEPTIONS);
+#else
+	bl33_image_ep_info.spsr = SPSR_MODE32(MODE32_svc, SPSR_T_ARM,
+					      SPSR_E_LITTLE, SPSR_AIF_MASK);
+#endif
 	SET_SECURITY_STATE(bl33_image_ep_info.h.attr, NON_SECURE);
 }
 

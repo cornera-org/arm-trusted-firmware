@@ -47,9 +47,11 @@ static inline uintptr_t extract_address(uintptr_t address)
 	 * stack contains a PAC. It must be stripped to retrieve the return
 	 * address.
 	 */
+#if defined(__aarch64__)
 	if (is_feat_pauth_supported()) {
 		ret = xpaci(address);
 	}
+#endif
 
 	return ret;
 }

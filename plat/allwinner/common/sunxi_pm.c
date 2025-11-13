@@ -12,11 +12,36 @@
 #include <common/fdt_fixup.h>
 #include <lib/mmio.h>
 #include <lib/psci/psci.h>
+#include <stdint.h>
 
 #include <sunxi_cpucfg.h>
 #include <sunxi_private.h>
 
 static bool psci_is_scpi;
+
+__attribute__((weak)) void sunxi_program_cpu_entry(unsigned int cpu,
+						   uintptr_t sec_entrypoint)
+{
+	if (sunxi_cpucfg_has_per_cluster_regs()) {
+		mmio_write_32(SUNXI_CPUCFG_RVBAR_LO_REG(cpu),
+			      sec_entrypoint & 0xffffffff);
+#if UINTPTR_MAX > UINT32_MAX
+		mmio_write_32(SUNXI_CPUCFG_RVBAR_HI_REG(cpu),
+			      sec_entrypoint >> 32);
+#else
+		mmio_write_32(SUNXI_CPUCFG_RVBAR_HI_REG(cpu), 0U);
+#endif
+	} else {
+		mmio_write_32(SUNXI_ALT_RVBAR_LO_REG(cpu),
+			      sec_entrypoint & 0xffffffff);
+#if UINTPTR_MAX > UINT32_MAX
+		mmio_write_32(SUNXI_ALT_RVBAR_HI_REG(cpu),
+			      sec_entrypoint >> 32);
+#else
+		mmio_write_32(SUNXI_ALT_RVBAR_HI_REG(cpu), 0U);
+#endif
+	}
+}
 
 #if SUNXI_PSCI_USE_SCPI
 bool sunxi_psci_is_scpi(void)
@@ -47,17 +72,7 @@ int plat_setup_psci_ops(uintptr_t sec_entrypoint,
 
 	/* Program all CPU entry points. */
 	for (unsigned int cpu = 0; cpu < PLATFORM_CORE_COUNT; ++cpu) {
-		if (sunxi_cpucfg_has_per_cluster_regs()) {
-			mmio_write_32(SUNXI_CPUCFG_RVBAR_LO_REG(cpu),
-				      sec_entrypoint & 0xffffffff);
-			mmio_write_32(SUNXI_CPUCFG_RVBAR_HI_REG(cpu),
-				      sec_entrypoint >> 32);
-		} else {
-			mmio_write_32(SUNXI_ALT_RVBAR_LO_REG(cpu),
-				      sec_entrypoint & 0xffffffff);
-			mmio_write_32(SUNXI_ALT_RVBAR_HI_REG(cpu),
-				      sec_entrypoint >> 32);
-		}
+		sunxi_program_cpu_entry(cpu, sec_entrypoint);
 	}
 
 	if (sunxi_set_scpi_psci_ops(psci_ops) == 0) {

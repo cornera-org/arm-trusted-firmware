@@ -1,9 +1,9 @@
-Allwinner ARMv8 SoCs
-====================
+Allwinner SoCs
+==============
 
 Trusted Firmware-A (TF-A) implements the EL3 firmware layer for Allwinner
-SoCs with ARMv8 cores. Only BL31 is used to provide proper EL3 setup and
-PSCI runtime services.
+SoCs with both ARMv7-A and ARMv8-A cores. Only BL31 is used to provide proper
+EL3 setup and PSCI runtime services.
 
 Building TF-A
 -------------
@@ -26,6 +26,8 @@ There is one build target per supported SoC:
 | T507 | sun50i_h616       |
 +------+-------------------+
 | R329 | sun50i_r329       |
++------+-------------------+
+| T113 | t113              |
 +------+-------------------+
 
 To build with the default settings for a particular SoC:
@@ -84,6 +86,37 @@ to include it in the FIT image that the SPL loader will process.
 bl31.bin can be either copied (or sym-linked) into U-Boot's root directory,
 or the environment variable BL31 must contain the binary's path.
 See the respective `U-Boot documentation`_ for more details.
+
+T113/R528 boot flow
+~~~~~~~~~~~~~~~~~~~
+
+The dual Cortex-A7 T113/R528 platform runs TF-A as an SP\_MIN secure payload
+compiled with an Armv7-A toolchain. A typical debug build is::
+
+    make CROSS_COMPILE=arm-none-eabi- PLAT=t113 DEBUG=1 bl32
+
+When assembling a FIP you must provide the non-secure monitor (AWBoot) as
+``BL33`` so that SP\_MIN can initialise PSCI before branching to it::
+
+    make CROSS_COMPILE=arm-none-eabi- PLAT=t113 \
+         BL33=/path/to/awboot-fel.bin \
+         fip
+
+For FEL development you can load SP\_MIN and AWBoot directly. Keep in mind that
+FEL itself occupies SRAM below ``0x00028000`` so load TF-A at its linked base
+address (``BL32_BASE = 0x0002c000``)::
+
+    sunxi-fel -p write 0x0002c000 build/t113/debug/bl32.bin
+    sunxi-fel -p write 0x40000000 /path/to/awboot-fel.bin
+    sunxi-fel -p exec 0x0002c000
+
+To boot from SD/eMMC, copy ``build/t113/<build>/bl32.bin`` next to your
+AWBoot/U-Boot sources (or set ``BL32`` when running ``make``) before creating
+the bootable media with ``dd``/``fastboot``/your preferred flashing tool.
+
+TF-A now owns PSCI CPU\_ON/OFF/SUSPEND, so AWBoot must run entirely in
+non-secure SVC without enabling its legacy PSCI shim (see
+``plat/allwinner/t113/README.md``).
 
 .. _U-Boot documentation: https://gitlab.denx.de/u-boot/u-boot/-/blob/master/board/sunxi/README.sunxi64
 

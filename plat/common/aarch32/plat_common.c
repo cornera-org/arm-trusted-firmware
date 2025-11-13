@@ -4,6 +4,9 @@
  * SPDX-License-Identifier: BSD-3-Clause
  */
 
+#include <assert.h>
+
+#include <arch.h>
 #include <lib/xlat_tables/xlat_mmu_helpers.h>
 #include <plat/common/platform.h>
 
@@ -25,4 +28,29 @@ void plat_setup_try_img_ops(const struct plat_try_images_ops *plat_try_ops)
 void bl32_plat_enable_mmu(uint32_t flags)
 {
 	enable_mmu_svc_mon(flags);
+}
+
+const char *get_el_str(unsigned int el)
+{
+	const char *mode = NULL;
+
+	switch (el) {
+	case 3U:
+		mode = "EL3";
+		break;
+	case 2U:
+		mode = "EL2";
+		break;
+	case 1U:
+		mode = "EL1";
+		break;
+	case 0U:
+		mode = "EL0";
+		break;
+	default:
+		assert(false);
+		break;
+	}
+
+	return mode;
 }

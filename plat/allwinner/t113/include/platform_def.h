@@ -1,0 +1,17 @@
+#ifndef PLAT_T113_PLATFORM_DEF_H
+#define PLAT_T113_PLATFORM_DEF_H
+
+#include <sunxi_mmap.h>
+
+#define BL32_BASE			(SUNXI_SRAM_A2_BASE + \
+				 SUNXI_SRAM_A2_BL31_OFFSET)
+#define BL32_LIMIT			(SUNXI_SRAM_A2_BASE + \
+				 SUNXI_SRAM_A2_SIZE - SUNXI_SCP_SIZE)
+#define BL32_NOBITS_BASE		(SUNXI_SRAM_A1_BASE + 0x1000)
+#define BL32_NOBITS_LIMIT		(SUNXI_SRAM_A1_BASE + SUNXI_SRAM_A1_SIZE)
+
+#define SUNXI_CONSOLE_BASE		SUNXI_UART3_BASE
+
+#include "../../common/include/platform_def.h"
+
+#endif /* PLAT_T113_PLATFORM_DEF_H */

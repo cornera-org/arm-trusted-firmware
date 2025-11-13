@@ -9,29 +9,50 @@ include lib/libfdt/libfdt.mk
 include drivers/arm/gic/v2/gicv2.mk
 
 AW_PLAT			:=	plat/allwinner
+SUNXI_CPU_LIB		?=	cortex_a53
+SUNXI_SP_MIN_BUILD	:=	$(strip $(filter sp_min,${AARCH32_SP}))
 
-PLAT_INCLUDES		:=	-Iinclude/plat/arm/common/aarch64	\
-				-I${AW_PLAT}/common/include		\
-				-I${AW_PLAT}/${PLAT}/include
+PLAT_INCLUDES		:=	-I${AW_PLAT}/${PLAT}/include		\
+				-I${AW_PLAT}/common/include
+ifeq (${ARCH},aarch64)
+PLAT_INCLUDES		+=	-Iinclude/plat/arm/common/aarch64
+endif
 
 PLAT_BL_COMMON_SOURCES	:=	drivers/ti/uart/${ARCH}/16550_console.S	\
 				${XLAT_TABLES_LIB_SRCS}			\
-				${AW_PLAT}/common/plat_helpers.S	\
 				${AW_PLAT}/common/sunxi_common.c
 
-BL31_SOURCES		+=	drivers/allwinner/axp/common.c		\
+ifeq (${ARCH},aarch64)
+PLAT_BL_COMMON_SOURCES	+=	${AW_PLAT}/common/plat_helpers.S
+else
+PLAT_BL_COMMON_SOURCES	+=	${AW_PLAT}/common/plat_helpers_aarch32.c	\
+				lib/aarch32/arm32_aeabi_divmod.c	\
+				lib/aarch32/arm32_aeabi_divmod_a32.S	\
+				lib/compiler-rt/builtins/arm/aeabi_uldivmod.S	\
+				lib/compiler-rt/builtins/udivmoddi4.c
+endif
+
+SUNXI_COMMON_SOURCES	:=	drivers/allwinner/axp/common.c		\
 				${GICV2_SOURCES}			\
 				drivers/delay_timer/delay_timer.c	\
 				drivers/delay_timer/generic_delay_timer.c \
-				lib/cpus/${ARCH}/cortex_a53.S		\
+				lib/cpus/${ARCH}/${SUNXI_CPU_LIB}.S	\
 				plat/common/plat_gicv2.c		\
 				plat/common/plat_psci_common.c		\
-				${AW_PLAT}/common/sunxi_bl31_setup.c	\
 				${AW_PLAT}/${PLAT}/sunxi_idle_states.c	\
 				${AW_PLAT}/common/sunxi_pm.c		\
 				${AW_PLAT}/${PLAT}/sunxi_power.c	\
 				${AW_PLAT}/common/sunxi_security.c	\
 				${AW_PLAT}/common/sunxi_topology.c
+
+ifeq (${SUNXI_SP_MIN_BUILD},)
+BL31_SOURCES		+=	${SUNXI_COMMON_SOURCES}			\
+				${AW_PLAT}/common/sunxi_bl31_setup.c
+else
+BL32_SOURCES		+=	${SUNXI_COMMON_SOURCES}			\
+				${AW_PLAT}/common/sunxi_sp_min_setup.c	\
+				plat/common/aarch32/platform_mp_stack.S
+endif
 
 # By default, attempt to use SCPI to the ARISC management processor. If SCPI
 # is not enabled or SCP firmware is not loaded, fall back to a simpler native
@@ -52,14 +73,25 @@ $(error "At least one of SCPI or native PSCI ops must be enabled")
 endif
 
 ifeq (${SUNXI_PSCI_USE_NATIVE},1)
+ifeq (${SUNXI_SP_MIN_BUILD},)
 BL31_SOURCES		+=	${AW_PLAT}/common/sunxi_cpu_ops.c	\
 				${AW_PLAT}/common/sunxi_native_pm.c
+else
+BL32_SOURCES		+=	${AW_PLAT}/common/sunxi_cpu_ops.c	\
+				${AW_PLAT}/common/sunxi_native_pm.c
+endif
 endif
 
 ifeq (${SUNXI_PSCI_USE_SCPI},1)
+ifeq (${SUNXI_SP_MIN_BUILD},)
 BL31_SOURCES		+=	drivers/allwinner/sunxi_msgbox.c	\
 				drivers/arm/css/scpi/css_scpi.c		\
 				${AW_PLAT}/common/sunxi_scpi_pm.c
+else
+BL32_SOURCES		+=	drivers/allwinner/sunxi_msgbox.c	\
+				drivers/arm/css/scpi/css_scpi.c		\
+				${AW_PLAT}/common/sunxi_scpi_pm.c
+endif
 endif
 
 SUNXI_SETUP_REGULATORS	?=	1
@@ -98,10 +130,12 @@ WORKAROUND_CVE_2024_7881	:=	0
 WORKAROUND_CVE_2024_5660	:=	0
 
 # Enable workarounds for Cortex-A53 errata. Allwinner uses at least r0p4.
+ifeq (${SUNXI_CPU_LIB},cortex_a53)
 ERRATA_A53_835769		:=	1
 ERRATA_A53_843419		:=	1
 ERRATA_A53_855873		:=	1
 ERRATA_A53_1530924		:=	1
+endif
 
 # The traditional U-Boot load address is 160MB into DRAM.
 PRELOADED_BL33_BASE		?=	0x4a000000
